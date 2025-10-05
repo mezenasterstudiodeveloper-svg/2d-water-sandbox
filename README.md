@@ -1,2 +1,2 @@
-# 2d-water-sandbox
+# magix simulation
 for simulating evaporation
