@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>2D Magic Survival — Zig‑zag Lightning, Double XP, Massive Skills, Artifacts</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0f14;color:#dbe7ff;font-family:Inter,system-ui,Segoe UI,Arial;}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none;}
+  #ui{position:fixed;inset:0;pointer-events:none}
+  #fps{position:fixed;left:8px;top:8px;background:rgba(0,0,0,0.4);padding:6px 8px;border-radius:6px;font-size:12px;pointer-events:none}
+  #tip{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);background:rgba(0,0,0,0.3);padding:6px 8px;border-radius:6px;font-size:12px;color:#88a7d9;border:1px solid rgba(120,180,255,0.18);pointer-events:none}
+  #bottomBar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:rgba(0,0,0,0.35);border:1px solid rgba(120,180,255,0.18);padding:6px 10px;border-radius:8px;pointer-events:none}
+  .chip{pointer-events:all;background:rgba(17,26,35,0.9);padding:6px 10px;border-radius:8px;font-size:12px;border:1px solid rgba(120,180,255,0.25);user-select:none}
+
+  /* Level-up UI — 4 choices */
+  #levelUp{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,10,14,0.7);backdrop-filter:blur(4px);pointer-events:none}
+  .luWrap{width:min(980px,96vw);pointer-events:all;background:rgba(10,14,20,0.95);border:1px solid rgba(120,180,255,0.25);border-radius:12px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.5)}
+  .luHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .luTitle{font-size:16px;color:#cfe4ff}
+  .luMeta{font-size:12px;color:#9db7e3;display:flex;gap:8px;align-items:center}
+  #luGrid{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}
+  .luCard{background:linear-gradient(180deg,rgba(16,24,32,0.9),rgba(10,14,20,0.9));border:1px solid rgba(120,180,255,0.22);border-radius:10px;padding:12px;cursor:pointer;display:flex;gap:10px;transition:transform .08s,border-color .08s,box-shadow .08s}
+  .luCard:hover{transform:translateY(-2px);border-color:rgba(160,210,255,0.4);box-shadow:0 10px 28px rgba(0,0,0,0.45),inset 0 0 28px rgba(100,140,255,0.08)}
+  .luIcon{font-size:20px}
+  .luBody{flex:1}
+  .luName{margin:0;font-size:15px;color:#cfe4ff;display:flex;align-items:center;gap:8px}
+  .luBadge{font-size:11px;padding:2px 6px;border-radius:999px;border:1px solid rgba(120,180,255,0.35);color:#a8c0e8;background:rgba(16,24,32,0.6)}
+  .luDesc{margin:4px 0 0;font-size:12px;color:#9db7e3;line-height:1.35}
+  .luStats{margin-top:6px;font-size:11px;color:#86a3d6;display:flex;gap:10px;flex-wrap:wrap}
+  .btn{background:#162230;border:1px solid rgba(120,180,255,0.25);color:#cfe4ff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:rgba(160,210,255,0.45)}
+
+  /* Settings */
+  #settingsPanel{position:fixed;right:8px;bottom:64px;width:min(380px,94vw);background:rgba(10,14,20,0.95);border:1px solid rgba(120,180,255,0.25);border-radius:12px;padding:12px;display:none;pointer-events:all;box-shadow:0 12px 28px rgba(0,0,0,0.45)}
+  #settingsPanel h3{margin:8px 0;font-size:14px;color:#cfe4ff}
+  .row{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .row label{flex:0 0 160px;font-size:12px;color:#a8c0e8}
+  .row input[type=range]{flex:1}
+  .row .val{width:56px;text-align:right;font-size:12px;color:#cfe4ff}
+  .grp{margin:8px 0 10px;padding-top:6px;border-top:1px dashed rgba(120,180,255,0.15)}
+  #settingsActions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+
+  /* Boss bar */
+  #bossBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);width:min(680px,92vw);height:16px;background:rgba(40,10,16,0.75);border:1px solid rgba(255,70,90,0.45);border-radius:10px;display:none;pointer-events:none}
+  #bossFill{height:100%;background:linear-gradient(90deg,rgba(255,90,110,0.95),rgba(220,40,60,0.95));border-radius:9px;width:0%}
+  #bossLabel{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:12px;color:#ffb3bd;text-shadow:0 1px 2px rgba(0,0,0,0.6)}
+
+  /* Mobile / portrait friendly adjustments */
+  @media (max-width:900px) and (orientation: portrait) {
+    #fps{left:10px;top:10px;padding:8px 10px;font-size:13px;border-radius:8px;}
+    #tip{bottom:calc(100px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:10px 12px;font-size:14px;border-radius:10px;max-width:92vw}
+    #bottomBar{left:auto;right:12px;bottom:12px;transform:none;flex-direction:column;align-items:flex-end;padding:8px;border-radius:12px;gap:8px;pointer-events:all;background:rgba(7,10,14,0.85)}
+    .chip{font-size:15px;padding:10px 12px;border-radius:12px;min-width:84px;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,0.45)}
+    #chipLevel,#chipExp{background:rgba(10,18,28,0.95)}
+    #chipPause{background:linear-gradient(90deg,#12202a,#1a2b39)}
+    /* make controls easier to hit horizontally */
+    #bottomBar .chip{ touch-action:manipulation; -webkit-tap-highlight-color: rgba(255,255,255,0.05); }
+    /* settings panel becomes a bottom sheet */
+    #settingsPanel{right:12px;left:12px;bottom:12px;top:auto;width:auto;border-radius:12px;padding:12px;max-height:60vh;overflow:auto;box-shadow:0 20px 40px rgba(0,0,0,0.6)}
+    /* level up modal smaller and centered for portrait */
+    .luWrap{width:min(720px,94vw);max-height:78vh;overflow:auto}
+    #luGrid{grid-template-columns:1fr;gap:10px}
+    .luCard{padding:12px;font-size:15px}
+    .luIcon{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="ui">
+  <div id="fps">FPS —</div>
+  <div id="tip">Drag to move. Level up to choose 1 of 4 options. Tap to enable sound. ⚙️ Settings. Bosses appear periodically.</div>
+  <div id="bottomBar">
+    <div class="chip" id="chipLevel">Lv 1</div>
+    <div class="chip" id="chipExp">0 / 20</div>
+    <div class="chip" id="chipTime">00:00</div>
+    <div class="chip" id="chipAudio">🔇 Sound</div>
+    <div class="chip" id="chipGear">⚙️ Settings</div>
+    <div class="chip" id="chipSave">💾 Save</div>
+    <div class="chip" id="chipReset">🗑 Reset progress</div>
+    <div class="chip" id="chipAdmin">🛠️ Admin</div>
+    <div class="chip" id="chipCPU">CPU —</div>
+    <div class="chip" id="chipGPU">GPU —</div>
+    <div class="chip" id="chipPause">⏯ Pause</div>
+  </div>
+</div>
+
+<div id="levelUp">
+  <div class="luWrap">
+    <div class="luHead">
+      <div class="luTitle">Choose 1 of 4</div>
+      <div class="luMeta">
+        <span id="luLevel">Lv 1</span>
+        <span>Reroll: <b id="luRLeft">1</b></span>
+        <button class="btn" id="btnReroll">Reroll</button>
+        <button class="btn" id="btnCloseLU">Skip</button>
+      </div>
+    </div>
+    <div id="luGrid"></div>
+  </div>
+</div>
+
+<div id="settingsPanel">
+  <h3>Lightning effects</h3>
+  <div class="row"><label>Zig‑zag steps</label><input id="slSteps" type="range" min="5" max="18" step="1" value="10"><div class="val" id="valSteps">10</div></div>
+  <div class="row"><label>Offset strength</label><input id="slOffset" type="range" min="6" max="40" step="1" value="18"><div class="val" id="valOffset">18</div></div>
+  <div class="row"><label>Thickness</label><input id="slThick" type="range" min="0.6" max="2.2" step="0.05" value="1.0"><div class="val" id="valThick">1.0x</div></div>
+  <div class="row"><label>Glow halo</label><input id="slGlowA" type="range" min="0.0" max="2.0" step="0.05" value="1.1"><div class="val" id="valGlowA">1.1x</div></div>
+  <div class="row"><label>Glow core</label><input id="slGlowB" type="range" min="0.0" max="2.0" step="0.05" value="1.3"><div class="val" id="valGlowB">1.3x</div></div>
+  <div class="grp">
+    <div class="row"><label>Segment cap</label><input id="slSeg" type="range" min="200" max="3600" step="50" value="2000"><div class="val" id="valSeg">2000</div></div>
+    <div class="row"><label>Bolt lifetime</label><input id="slTTL" type="range" min="40" max="240" step="5" value="120"><div class="val" id="valTTL">120ms</div></div>
+    <div class="row"><label>Shake intensity</label><input id="slShake" type="range" min="0.0" max="3.0" step="0.05" value="1.3"><div class="val" id="valShake">1.3x</div></div>
+    <div class="row"><label>Micro noise</label><input id="slNoise" type="range" min="0.0" max="3.0" step="0.1" value="1.6"><div class="val" id="valNoise">1.6</div></div>
+  </div>
+  <h3>Audio</h3>
+  <div class="row"><label>Sound volume</label><input id="slVol" type="range" min="0.0" max="1.0" step="0.05" value="0.35"><div class="val" id="valVol">0.35</div></div>
+  <h3>Save</h3>
+  <div class="row"><label>Manual Save</label><button class="btn" id="btnSave">💾 Save now</button><button class="btn" id="btnResetSave">🗑 Reset progress</button></div>
+  <div id="settingsActions"><button class="btn" id="btnClose">Close</button></div>
+</div>
+
+<!-- Admin panel (hidden by default) -->
+<div id="adminPanel" style="display:none;position:fixed;left:50%;top:12%;transform:translateX(-50%);width:min(420px,94vw);background:rgba(8,12,16,0.98);border:1px solid rgba(120,180,255,0.18);padding:12px;border-radius:10px;pointer-events:all;z-index:200;">
+  <h3 style="margin:6px 0 8px;color:#cfe4ff">Admin</h3>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" id="admGrantXP">+500 XP</button>
+    <button class="btn" id="admSpawnBoss">Spawn Boss</button>
+    <button class="btn" id="admToggleDouble">Toggle Double XP</button>
+    <button class="btn" id="admClearSave">Clear Save</button>
+    <button class="btn" id="admClose">Close</button>
+
+    <!-- new admin controls -->
+    <button class="btn" id="admGiveArtifact">Grant Random Artifact</button>
+    <button class="btn" id="admGrantSkill">Grant Random Skill</button>
+    <button class="btn" id="admClearTimers">Clear Timers</button>
+    <button class="btn" id="admToggleMegaDmg">Toggle 15x Damage (temp)</button>
+    <button class="btn" id="admMaxLevel">Set Max Level</button>
+    <button class="btn" id="admSpawnHorde">Spawn Horde</button>
+    <button class="btn" id="admClearLevelQueue">Clear Level-up Queue</button>
+    <button class="btn" id="admLevelUpOnce">Force Level Up</button>
+    <button class="btn" id="admRefillHP">Refill HP</button>
+    <button class="btn" id="admToggleBossTimer">Toggle Boss Timer</button>
+    <button class="btn" id="admGrantRerolls">Grant Rerolls</button>
+    <button class="btn" id="admPauseToggle">Toggle Pause</button>
+  </div>
+</div>
+
+<div id="bossBar"><div id="bossFill"></div><div id="bossLabel"></div></div>
+
+<script>
+(() => {
+  const SAVE_KEY = 'msv_save_v10';
+  const SAVE_VERSION = 10;
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const fpsEl = document.getElementById('fps');
+  const chipLevel = document.getElementById('chipLevel');
+  const chipExp = document.getElementById('chipExp');
+  const chipTime = document.getElementById('chipTime');
+  const chipAudio = document.getElementById('chipAudio');
+  const chipGear = document.getElementById('chipGear');
+  const chipSave = document.getElementById('chipSave');
+  const chipReset = document.getElementById('chipReset');
+  const chipAdmin = document.getElementById('chipAdmin');
+  const chipCPU = document.getElementById('chipCPU');
+  const chipGPU = document.getElementById('chipGPU');
+  const chipPause = document.getElementById('chipPause');
+  const tipEl = document.getElementById('tip');
+  const uiLevelUp = document.getElementById('levelUp');
+  const luGrid = document.getElementById('luGrid');
+  const luLevel = document.getElementById('luLevel');
+  const btnReroll = document.getElementById('btnReroll');
+  const luRLeft = document.getElementById('luRLeft');
+  const btnCloseLU = document.getElementById('btnCloseLU');
+
+  const panel = document.getElementById('settingsPanel');
+  const slSteps  = document.getElementById('slSteps'),  valSteps  = document.getElementById('valSteps');
+  const slOffset = document.getElementById('slOffset'), valOffset = document.getElementById('valOffset');
+  const slThick  = document.getElementById('slThick'),  valThick  = document.getElementById('valThick');
+  const slGlowA  = document.getElementById('slGlowA'),  valGlowA  = document.getElementById('valGlowA');
+  const slGlowB  = document.getElementById('slGlowB'),  valGlowB  = document.getElementById('valGlowB');
+  const slSeg    = document.getElementById('slSeg'),    valSeg    = document.getElementById('valSeg');
+  const slTTL    = document.getElementById('slTTL'),    valTTL    = document.getElementById('valTTL');
+  const slShake  = document.getElementById('slShake'),  valShake  = document.getElementById('valShake');
+  const slNoise  = document.getElementById('slNoise'),  valNoise  = document.getElementById('valNoise');
+  const btnSave = document.getElementById('btnSave'), btnResetSave = document.getElementById('btnResetSave');
+  const btnClose = document.getElementById('btnClose');
+  const adminPanel = document.getElementById('adminPanel');
+  const admGrantXP = document.getElementById('admGrantXP');
+  const admSpawnBoss = document.getElementById('admSpawnBoss');
+  const admToggleDouble = document.getElementById('admToggleDouble');
+  const admClearSave = document.getElementById('admClearSave');
+  const admClose = document.getElementById('admClose');
+
+  // new admin elements
+  const admGiveArtifact = document.getElementById('admGiveArtifact');
+  const admGrantSkill = document.getElementById('admGrantSkill');
+  const admClearTimers = document.getElementById('admClearTimers');
+  const admToggleMegaDmg = document.getElementById('admToggleMegaDmg');
+  const admMaxLevel = document.getElementById('admMaxLevel');
+  const admSpawnHorde = document.getElementById('admSpawnHorde');
+  const admClearLevelQueue = document.getElementById('admClearLevelQueue');
+  const admLevelUpOnce = document.getElementById('admLevelUpOnce');
+  const admRefillHP = document.getElementById('admRefillHP');
+  const admToggleBossTimer = document.getElementById('admToggleBossTimer');
+  const admGrantRerolls = document.getElementById('admGrantRerolls');
+  const admPauseToggle = document.getElementById('admPauseToggle');
+
+  const bossBar = document.getElementById('bossBar'), bossFill = document.getElementById('bossFill'), bossLabel = document.getElementById('bossLabel');
+
+  let W = 0, H = 0, DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  function resize(){
+    W = Math.floor(window.innerWidth);
+    H = Math.floor(window.innerHeight);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    world.bounds = { x:0, y:0, w:W, h:H };
+  }
+  window.addEventListener('resize', resize);
+
+  // Procedural sound
+  const SFX = (() => {
+    let actx = null, enabled = false, vol = 0.35, _noiseBuf = null;
+    function unlock(){ if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); // build noise buffer
+      if(!_noiseBuf){ const len = actx.sampleRate * 1.0; const buf = actx.createBuffer(1,len,actx.sampleRate); const d = buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*0.5; _noiseBuf = buf; } enabled=true; chipAudio.textContent='🔊 Sound'; }
+    function toggle(){ enabled=!enabled; chipAudio.textContent = enabled ? '🔊 Sound' : '🔇 Sound'; }
+    function setVolume(v){ vol=v; }
+    function envNode(dur=0.22){ if(!enabled) return null; const now=actx.currentTime; const g=actx.createGain(); g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(vol*0.9, now+0.01); g.gain.exponentialRampToValueAtTime(0.0001, now+dur); g.connect(actx.destination); return {g,now}; }
+    function tone(pitch=420,dur=0.14,type='sine',fall=0.72,startGain=0.8){ const e=envNode(dur); if(!e) return; const osc=actx.createOscillator(), g=actx.createGain(), f=actx.createBiquadFilter(); osc.type=type; osc.frequency.setValueAtTime(pitch,e.now); osc.frequency.exponentialRampToValueAtTime(Math.max(30,pitch*fall), e.now+dur*0.85); f.type='lowpass'; f.frequency.setValueAtTime(Math.max(800, pitch*1.5), e.now); g.gain.setValueAtTime(startGain, e.now); g.gain.exponentialRampToValueAtTime(0.0001, e.now+dur); osc.connect(f); f.connect(g); g.connect(e.g); osc.start(); osc.stop(e.now+dur+0.02); }
+    function crackle(dur=0.08,amp=0.22){ if(!enabled) return; const e=envNode(dur); if(!e) return; const s = actx.createBufferSource(); s.buffer = _noiseBuf; const g = actx.createGain(); g.gain.setValueAtTime(amp*0.6, e.now); g.gain.exponentialRampToValueAtTime(0.0001, e.now+dur); s.connect(g); g.connect(e.g); s.start(); s.stop(e.now+dur); }
+    return {
+      unlock,toggle,setVolume,
+      zap(){ tone(1400,0.055,'triangle',0.65,0.55); crackle(0.04,0.18); },
+      strike(){ tone(320,0.20,'triangle',0.6,0.72); crackle(0.06,0.20); },
+      burst(){ tone(520,0.24,'sine',0.78,0.7); crackle(0.10,0.22); },
+      chain(){ tone(760,0.08,'triangle',0.72,0.55); },
+      orb(){ tone(680,0.14,'sine',0.9,0.5); },
+      thump(){ tone(160,0.16,'sine',0.6,0.85); }
+    };
+  })();
+  chipAudio.addEventListener('click', (e)=>{ e.stopPropagation(); SFX.toggle(); });
+  window.addEventListener('pointerdown', ()=> SFX.unlock(), { once:true });
+
+  // FX settings (zig-zag generator parameters)
+  const LightningFX = {
+    zigSteps:10, offsetStrength:18, thicknessMul:1.0,
+    glowHaloMul:1.1, glowCoreMul:1.3, segmentCap:2000,
+    ttlMs:120, shakeMul:1.3, microNoise:1.6,
+    overburnChance:0.20, overburnBoost:1.8
+  };
+  function bindSlider(sl,valEl,fmt,onChange){ function set(){ const v=parseFloat(sl.value); valEl.textContent=fmt(v); onChange(v); queueSave(); } sl.addEventListener('input', set); set(); }
+
+  // World
+  const world = {
+    time:0, dt:0, bounds:{x:0,y:0,w:W,h:H}, camShake:0, rng: mulberry(Date.now() & 0xffffffff),
+    enemies:[], bolts:[], particles:[], expOrbs:[],
+    damageIndicators:[],
+    level:1, exp:0, expTo:20, paused:false,
+    skills:{}, learned:new Set(), pendingChoices:[],
+    levelUpQueue:[], // add queue for multiple level-ups
+    input:{dragging:false,tx:0,ty:0}, player:{x:0,y:0,r:14,speed:160,hp:100,hpMax:100,dmgMult:1,cdMult:1.0},
+    rerolls:3, boss:null, nextBossAt:90,
+    conduitKills:0, auraSlow:1.0, doubleCastChance:0,
+    artifacts:new Set(), artifactTimers:[], enemySpeedBoost:1.0,
+    onLevelHeal:0, xpBoost:1, compassFarthest:false,
+    echoJudgment:false, coreKills:null, overdriveNext:null
+  };
+
+  const pendingTimers = [];
+
+  function mulberry(a){ return function(){ let t=a+=0x6D2B79F5; t=Math.imul(t^t>>>15,1|t); t^=t+Math.imul(t^t>>>7,61|t); return ((t^t>>>14)>>>0)/4294967296; } }
+  function rand(){ return world.rng(); }
+  function rrange(a,b){ return a+(b-a)*rand(); }
+  function choice(arr){ return arr[(arr.length*rand())|0]; }
+
+  // Input
+  canvas.addEventListener('pointerdown', (e)=>{ world.input.dragging=true; setTarget(e); });
+  canvas.addEventListener('pointermove', (e)=>{ if(world.input.dragging) setTarget(e); });
+  window.addEventListener('pointerup', ()=> world.input.dragging=false);
+  function setTarget(e){ const rect=canvas.getBoundingClientRect(); world.input.tx=e.clientX-rect.left; world.input.ty=e.clientY-rect.top; }
+
+  function addShake(mag){ /* camera shake disabled */ }
+
+  function lineCircleHit(x1,y1,x2,y2,cx,cy,r){ const dx=x2-x1, dy=y2-y1; const l2=dx*dx+dy*dy||1e-6; const t=Math.max(0,Math.min(1,((cx-x1)*dx+(cy-y1)*dy)/l2)); const px=x1+t*dx, py=y1+t*dy; return ((cx-px)**2 + (cy-py)**2) <= r*r; }
+
+  function spawnSparks(x,y,count,scale=1){
+    // create small sparks + one explosion pulse with radial lightning shards
+    for(let i=0;i<count;i++) world.particles.push({x,y,vx:rrange(-120,120)*scale,vy:rrange(-90,-10)*scale,life:rrange(0.2,0.6),t:0,color:'rgba(170,210,255,',size:rrange(1.5,3.5)*scale});
+    // explosion pulse: expanding ring + shards
+    const shards = Math.max(6, Math.min(18, (count/2)|0));
+    const expl = { isExplosion:true, x, y, t:0, life:0.42, radius:8*scale, maxR: 36*scale, shards:[] };
+    for(let s=0;s<shards;s++){
+      const a = s*(Math.PI*2/shards) + rrange(-0.15,0.15);
+      expl.shards.push({ ax:a, len: rrange(18,44)*scale, vx:Math.cos(a)*rrange(120,320)*scale, vy:Math.sin(a)*rrange(80,260)*scale, alpha:1 });
+    }
+    world.particles.push(expl);
+  }
+  function spawnBallLightning(x,y,life,range,arcDmg){ const dir=rrange(0,Math.PI*2), spd=rrange(30,60); const orb={x,y,vx:Math.cos(dir)*spd,vy:Math.sin(dir)*spd,range,arcDmg,life,t:0,cd:0}; world.particles.push({orb,isOrb:true}); }
+
+  function nearestEnemy(x,y,range,filter){ let best=null, bd=range*range; for(const e of world.enemies){ if(e.dead) continue; if(filter && !filter(e)) continue; const d=(e.x-x)**2+(e.y-y)**2; if(d<bd){ bd=d; best=e; } } return best; }
+  function enemiesInRadius(x,y,r,limit=999){ const out=[]; const r2=r*r; for(const e of world.enemies){ if(e.dead) continue; const d=(e.x-x)**2+(e.y-y)**2; if(d<=r2){ out.push(e); if(out.length>=limit) break; } } return out; }
+  function farthestEnemy(x,y,range){ let far=null, fd=0, r2=range*range; for(const e of world.enemies){ if(e.dead) continue; const d=(e.x-x)**2+(e.y-y)**2; if(d>fd && d<=r2){ fd=d; far=e; } } return far; }
+
+  function damageEnemy(e,dmg){
+    e.hp -= dmg;
+    // spawn damage indicator
+    world.damageIndicators.push({ x:e.x, y:e.y - (e.r||12) - 6, vY:-28, t:0, life:0.9, text: (Math.round(dmg)||0), color:'rgba(255,240,200,' });
+    if(e.hp <= 0 && !e.dead){
+      e.dead = true; spawnSparks(e.x,e.y,8,0.9);
+      world.expOrbs.push({x:e.x,y:e.y,vx:rrange(-20,20),vy:rrange(-10,10),t:0});
+      SFX.thump(); maybeLevelUp(1);
+      world.conduitKills = (world.conduitKills||0) + 1;
+      if(world.coreKills!=null) world.coreKills++;
+    }
+  }
+
+  // Double XP gain
+  function gainExp(n){
+    world.exp += n * 2 * (world.xpBoost||1);
+    checkLevelUps();
+    queueSave();
+  }
+  // Ensure any excess XP is processed consistently (handles loaded saves, admin grants, etc.)
+  function checkLevelUps(){
+    while(world.exp >= world.expTo){
+      world.exp -= world.expTo;
+      world.level++;
+      world.expTo = Math.floor(world.expTo*1.25 + 10);
+      // grant up to 3 rerolls on level-up so player can reroll more than twice
+      world.rerolls = 3;
+      if(world.onLevelHeal){ world.player.hp = Math.min(world.player.hpMax, world.player.hp + world.player.hpMax*world.onLevelHeal); }
+      // queue the level-up choices instead of opening immediately (allow multiple)
+      const choices = buildChoices();
+      world.levelUpQueue.push(choices);
+      // if UI not visible, show next queued level-up
+      if(uiLevelUp.style.display !== 'flex') {
+        showNextLevelUp();
+      }
+      // continue loop to process additional levels (no break)
+    }
+  }
+  function maybeLevelUp(n){ gainExp(n * 1.5); } // per-kill bonus remains
+
+  const UpgradeDefs = [
+    { id:'Dmg+', text:'+20% Lightning Damage', apply:()=>world.player.dmgMult*=1.20, stats:'+20% dmg' },
+    { id:'CDR+', text:'-12% Cooldowns', apply:()=>world.player.cdMult*=0.88, stats:'-12% CD' },
+    { id:'Range+', text:'+14% Skill Range', apply:()=> scaleAllSkills('range',1.14), stats:'+14% range' },
+    { id:'Count+', text:'+1 Projectile/Proc', apply:()=> addToAll('count',1), stats:'+1 count' },
+    { id:'Duration+', text:'+25% Orb/Field Duration', apply:()=> scaleAllSkills('orbLife',1.25), stats:'+25% duration' },
+    { id:'Thickness+', text:'+12% Thickness', apply:()=> LightningFX.thicknessMul*=1.12, stats:'+12% thickness' },
+    { id:'Glow+', text:'+15% Core Glow', apply:()=> LightningFX.glowCoreMul*=1.15, stats:'+15% core glow' },
+    { id:'ZigSteps+', text:'+2 Zig Steps', apply:()=> LightningFX.zigSteps=Math.min(18,LightningFX.zigSteps+2), stats:'+2 zig steps' },
+  ];
+  function scaleAllSkills(key,factor){ for(const k in world.skills){ const s=world.skills[k]; if(typeof s[key]==='number') s[key]*=factor; } queueSave(); }
+  function addToAll(key,val){ for(const k in world.skills){ const s=world.skills[k]; if(typeof s[key]==='number') s[key]+=val; } queueSave(); }
+
+  // Artifacts system
+  const ArtifactDefs = {
+    StormCrown:{icon:'👑',name:'Storm Crown',desc:'Lightning skills deal +25% damage.',apply(){ world.player.dmgMult*=1.25; }},
+    ThunderHeart:{icon:'💛',name:'Thunder Heart',desc:'+50% max HP, enemies +15% speed.',apply(){ world.player.hpMax=Math.floor(world.player.hpMax*1.5); world.player.hp=world.player.hpMax; world.enemySpeedBoost=1.15; }},
+    ArcaneBattery:{icon:'🔋',name:'Arcane Battery',desc:'-30% cooldown, -20% damage.',apply(){ world.player.cdMult*=0.70; world.player.dmgMult*=0.80; }},
+    GlassStorm:{icon:'🪞',name:'Glass Storm',desc:'2× damage, 0.5× HP.',apply(){ world.player.dmgMult*=2.0; world.player.hpMax=Math.floor(world.player.hpMax*0.5); world.player.hp=Math.min(world.player.hp,world.player.hpMax); }},
+    LightningRod:{icon:'📡',name:'Lightning Rod',desc:'Every 10s, a giant bolt strikes nearest enemy.',apply(){ world.artifactTimers.push({id:'rod',cd:10,t:0}); }},
+    StormCompass:{icon:'🧭',name:'Storm Compass',desc:'Bolts prefer farthest enemy.',apply(){ world.compassFarthest=true; }},
+    JudicatorSeal:{icon:'🗲',name:'Judicator\'s Seal',desc:'Lightning Judgment cooldown halved.',apply(){ const lj=world.skills.LightningJudgment; if(lj) lj.cooldown*=0.5; world.echoJudgment=true; }},
+    TempestCore:{icon:'🌪️',name:'Tempest Core',desc:'Every 20 kills, unleash Thunder Burst.',apply(){ world.coreKills=0; }},
+    StormBlessing:{icon:'🙏',name:'Storm Blessing',desc:'+10% XP gain.',apply(){ world.xpBoost=(world.xpBoost||1)*1.10; }},
+    OverdriveRelic:{icon:'⏱️',name:'Overdrive Relic',desc:'Cooldowns reset every 60s.',apply(){ world.overdriveNext=world.time+60; }}
+  };
+
+  function updateArtifacts(dt){
+    for(const t of world.artifactTimers){
+      t.t += dt;
+      if(t.t >= t.cd){
+        t.t = 0;
+        if(t.id==='rod'){
+          const e = nearestEnemy(world.player.x, world.player.y, 800);
+          if(e) spawnBolt({ x0:e.x, y0:-260, x1:e.x, y1:e.y, width:6.5, core:true, damage:50*world.player.dmgMult, shake:14 });
+        }
+      }
+    }
+    if(world.coreKills!=null && world.coreKills>=20){
+      world.coreKills=0; SFX.burst();
+      const rays=18, range=300, dmg=14*world.player.dmgMult;
+      for(let i=0;i<rays;i++){
+        const a=i*(Math.PI*2/rays);
+        const px=world.player.x+Math.cos(a)*range, py=world.player.y+Math.sin(a)*range;
+        spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.0,core:true,damage:dmg,shake:10 });
+      }
+      tip('Tempest Core: Thunder Burst!');
+    }
+    if(world.overdriveNext && world.time>=world.overdriveNext){
+      world.overdriveNext = world.time + 60;
+      for(const k in world.skills){ const s=world.skills[k]; if(s.cooldown!=null) s.timer=0; }
+      tip('Overdrive Relic: cooldowns reset!');
+    }
+  }
+
+  // Stylized Zig‑zag bolt generator (⚡ symbol style)
+  function spawnZigZagBolt(x0,y0,x1,y1,steps,width){
+  const segments=[]; 
+  let px=x0, py=y0;
+  const angle = Math.atan2(y1-y0, x1-x0);
+  const stepX = (x1 - x0) / steps;
+  const stepY = (y1 - y0) / steps;
+
+  for(let i=1;i<=steps;i++){
+    const nx = x0 + stepX*i;
+    const ny = y0 + stepY*i;
+
+    // 🎲 Random jaggedness
+    const dir = (Math.random() < 0.5 ? -1 : 1);
+    const off = (0.5 + Math.random()) * LightningFX.offsetStrength;
+
+    const ox = Math.cos(angle + Math.PI/2) * off * dir;
+    const oy = Math.sin(angle + Math.PI/2) * off * dir;
+
+    const zx = nx + ox, zy = ny + oy;
+    segments.push({x0:px,y0:py,x1:zx,y1:zy,w:width});
+    px=zx; py=zy;
+
+    if(segments.length >= LightningFX.segmentCap) break;
+  }
+  segments.push({x0:px,y0:py,x1:x1,y1:y1,w:width});
+  return segments;
+}
+
+  function realSpawnBolt({x0,y0,x1,y1,width=3,core=true,damage=10,shake=0}){
+    const steps = Math.max(5, Math.min(18, Math.round(LightningFX.zigSteps)));
+    const segs = spawnZigZagBolt(x0,y0,x1,y1,steps, width*LightningFX.thicknessMul);
+
+    // Damage detection
+    const bbox = segs.reduce((b,s)=>({minx:Math.min(b.minx,s.x0,s.x1), miny:Math.min(b.miny,s.y0,s.y1), maxx:Math.max(b.maxx,s.x0,s.x1), maxy:Math.max(b.maxy,s.y0,s.y1)}), {minx:1e9,miny:1e9,maxx:-1e9,maxy:-1e9});
+    const cx=(bbox.minx + bbox.maxx)/2, cy=(bbox.miny + bbox.maxy)/2;
+    const rad = Math.hypot(bbox.maxx - bbox.minx, bbox.maxy - bbox.miny)/2 + 24;
+    const candidates = enemiesInRadius(cx,cy,rad,world.enemies.length);
+    for(const e of candidates){
+      for(const s of segs){
+        if(lineCircleHit(s.x0,s.y0,s.x1,s.y1,e.x,e.y,e.r+3)){ damageEnemy(e, damage); break; }
+      }
+    }
+
+    // Overburn flashes
+    const flashes=[]; if(rand() < LightningFX.overburnChance){
+      const n = Math.min(segs.length, 4 + (segs.length/8|0));
+      for(let i=0;i<n;i++){ const idx=(rand()*segs.length)|0; flashes.push(idx); }
+    }
+
+    world.bolts.push({ lines:segs, ttl: LightningFX.ttlMs, age:0, width, glow: core?1.0:0.7, flashes });
+    if(shake) addShake(shake);
+    const end = segs[segs.length-1]; if(end) spawnSparks(end.x1,end.y1,12,1.2 + width*0.1);
+  }
+
+  function spawnBolt(opts){
+    realSpawnBolt(opts);
+  }
+
+  // PROJECTILES
+  function spawnShard(x,y,vx,vy,life,dmg,arcDmg,arcRange){ world.particles.push({ isShard:true, x,y,vx,vy,t:0,life,dmg,arcDmg,arcRange,cd:0 }); }
+
+  // Skills (massive pool; all bolts use zig-zag)
+  const SkillDefs = {
+    // Starters (tripled cooldown in init)
+    ArcBeam: () => ({ type:'active', icon:'〰️', name:'Arc Beam', desc:'Short continuous arcs in front.', level:1, cooldown:0.08, timer:0, damage:5.5, range:160, fan:3, spread:Math.PI*0.5,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        const angle=Math.atan2(world.input.ty-world.player.y, world.input.tx-world.player.x);
+        for(let i=0;i<this.fan;i++){
+          const a=angle+(i-(this.fan-1)/2)*(this.spread/(this.fan-1||1));
+          const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          SFX.zap(); spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:2.6,core:true,damage:this.damage*world.player.dmgMult,shake:3 });
+        }
+      } }),
+    StormField: () => ({ type:'active', icon:'🌩️', name:'Storm Field', desc:'Random zaps around you.', level:1, cooldown:0.45, timer:0, damage:9, range:280, zaps:3,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        const list=enemiesInRadius(world.player.x,world.player.y,this.range,10);
+        for(let i=0;i<Math.min(this.zaps,list.length);i++){
+          const e=list[(rand()*list.length)|0]; SFX.zap();
+          spawnBolt({ x0:world.player.x+rrange(-8,8), y0:world.player.y+rrange(-8,8), x1:e.x, y1:e.y, width:2.6, core:true, damage:this.damage*world.player.dmgMult, shake:4 });
+        }
+      } }),
+
+    // Core classics
+    ChainLightning: () => ({ type:'active', icon:'🔗', name:'Chain Lightning', desc:'Arcs between enemies.', level:1, cooldown:3.0, timer:0, damage:12, bounces:6, range:300,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const start=(world.compassFarthest?farthestEnemy:nearestEnemy)(world.player.x,world.player.y,this.range); if(!start) return; this.timer=this.cooldown*world.player.cdMult; SFX.chain();
+        let visited=new Set([start]); let from={x:world.player.x,y:world.player.y}; let current=start;
+        for(let i=0;i<this.bounces;i++){
+          spawnBolt({ x0:from.x,y0:from.y,x1:current.x,y1:current.y,width:3.0,core:true,damage:this.damage*world.player.dmgMult,shake:7 });
+          from=current; current=nearestEnemy(from.x,from.y,this.range,(e)=>!visited.has(e)); if(!current) break; visited.add(current);
+        }
+      } }),
+    ThunderBurst: () => ({ type:'active', icon:'💥', name:'Thunder Burst', desc:'Radial bolts around you.', level:1, cooldown:4.2, timer:0, damage:16, rays:14, range:240,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.burst();
+        const base=rrange(0,Math.PI*2); for(let i=0;i<this.rays;i++){
+          const a=base + i*(Math.PI*2/this.rays) + rrange(-0.05,0.05);
+          const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.2,core:true,damage:this.damage*world.player.dmgMult,shake:10 });
+        }
+      } }),
+    BallLightning: () => ({ type:'active', icon:'🫧', name:'Ball Lightning', desc:'Orbs that zap periodically.', level:1, cooldown:5.5, timer:0, count:3, orbLife:6.5, orbRange:200, orbArcDmg:8,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; for(let i=0;i<this.count;i++){ SFX.orb(); spawnBallLightning(world.player.x,world.player.y,this.orbLife,this.orbRange,this.orbArcDmg*world.player.dmgMult); } } }),
+    TeslaCoils: () => ({ type:'active', icon:'🌀', name:'Tesla Coils', desc:'Pulse arcs around you.', level:1, cooldown:3.6, timer:0, damage:11, pulses:3, range:220,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        for(let p=0;p<this.pulses;p++){
+          const id=setTimeout(()=>{ const list=enemiesInRadius(world.player.x,world.player.y,this.range,8);
+            list.forEach(e=>{ SFX.chain(); spawnBolt({ x0:world.player.x,y0:world.player.y,x1:e.x,y1:e.y,width:2.9,core:true,damage:this.damage*world.player.dmgMult,shake:5 }); });
+          }, 120*p); pendingTimers.push(id);
+        }
+      } }),
+
+    // Signature: pillar
+    LightningJudgment: () => ({ type:'active', icon:'⚖️', name:'Lightning Judgment', desc:'Massive turquoise-white pillar on farthest enemy; slows nearby foes.', level:1, cooldown:8.0, timer:0, damage:70, range:680, radius:150, slowTime:1.6,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const t=farthestEnemy(world.player.x,world.player.y,this.range); if(!t) return; this.timer=this.cooldown*world.player.cdMult;
+        world.particles.push({ isPreJudgment:true, x:t.x, y:t.y, t:0, life:0.8 });
+        const id=setTimeout(()=>{ SFX.strike();
+          spawnBolt({ x0:t.x,y0:-300,x1:t.x,y1:t.y,width:7.4,core:true,damage:this.damage*world.player.dmgMult,shake:18 });
+          spawnSparks(t.x,t.y,40,2.3);
+          const affected=enemiesInRadius(t.x,t.y,this.radius);
+          for(const e of affected){ damageEnemy(e,this.damage*0.6*world.player.dmgMult); e.slowUntil=world.time+this.slowTime; }
+          if(world.echoJudgment){
+            setTimeout(()=> spawnBolt({ x0:t.x,y0:-260,x1:t.x,y1:t.y,width:6.0,core:true,damage:this.damage*0.5*world.player.dmgMult,shake:12 }), 300);
+          }
+        },800); pendingTimers.push(id);
+      }
+    }),
+
+    // Huge batch of actives
+    StormBarrage: () => ({ type:'active', icon:'🎇', name:'Storm Barrage', desc:'8 rapid mini-bolts randomly around you.', level:1, cooldown:3.6, timer:0, shots:8, damage:9, range:260,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        for(let i=0;i<this.shots;i++){
+          const id=setTimeout(()=>{ const a=rrange(0,Math.PI*2); const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range; SFX.zap();
+            spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:2.2,core:true,damage:this.damage*world.player.dmgMult,shake:3 });
+          }, i*60); pendingTimers.push(id);
+        }
+      } }),
+    SkySpear: () => ({ type:'active', icon:'🌧️', name:'Sky Spear', desc:'Ultra-long vertical bolt from the sky.', level:1, cooldown:5.0, timer:0, damage:28,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const x=world.input.tx; const y=world.input.ty; this.timer=this.cooldown*world.player.cdMult; SFX.strike();
+        spawnBolt({ x0:x,y0:-340,x1:x,y1:y,width:3.8,core:true,damage:this.damage*world.player.dmgMult,shake:10 });
+      } }),
+    ArcNova: () => ({ type:'active', icon:'⭕', name:'Arc Nova', desc:'Expanding circle of arcs.', level:1, cooldown:6.2, timer:0, rings:24, range:320, damage:11,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.burst();
+        const base=rrange(0,Math.PI*2);
+        for(let i=0;i<this.rings;i++){
+          const a=base + i*(Math.PI*2/this.rings);
+          const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:2.8,core:true,damage:this.damage*world.player.dmgMult,shake:6 });
+        }
+      } }),
+    StaticCage: () => ({ type:'active', icon:'🧱', name:'Static Cage', desc:'Square cage that zaps at edges.', level:1, cooldown:7.0, timer:0, size:280, duration:4.0, tick:0.25, damage:7,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.burst();
+        const half=this.size/2, cx=world.player.x, cy=world.player.y; const end=world.time+this.duration;
+        const loop=()=>{ if(world.time>end) return;
+          spawnBolt({ x0:cx-half,y0:cy-half,x1:cx+half,y1:cy-half,width:2.6,core:false,damage:this.damage*world.player.dmgMult,shake:2 });
+          spawnBolt({ x0:cx+half,y0:cy-half,x1:cx+half,y1:cy+half,width:2.6,core:false,damage:this.damage*world.player.dmgMult,shake:2 });
+          spawnBolt({ x0:cx+half,y0:cy+half,x1:cx-half,y1:cy+half,width:2.6,core:false,damage:this.damage*world.player.dmgMult,shake:2 });
+          spawnBolt({ x0:cx-half,y0:cy+half,x1:cx-half,y1:cy-half,width:2.6,core:false,damage:this.damage*world.player.dmgMult,shake:2 });
+          const id=setTimeout(loop, this.tick*1000); pendingTimers.push(id);
+        }; loop();
+      } }),
+    PulseBeam: () => ({ type:'active', icon:'📡', name:'Pulse Beam', desc:'3 pulses toward aim.', level:1, cooldown:4.2, timer:0, damage:16, range:560, pulses:3,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const a=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); SFX.chain();
+        for(let i=0;i<this.pulses;i++){
+          const id=setTimeout(()=>{
+            const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+            spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.2,core:true,damage:this.damage*world.player.dmgMult,shake:7 });
+          }, i*140); pendingTimers.push(id);
+        }
+      } }),
+    Stormfront: () => ({ type:'active', icon:'🌬️', name:'Stormfront', desc:'Moving wall sweeping horizontally.', level:1, cooldown:6.4, timer:0, widthLen:560, segments:9, damage:15,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.strike();
+        const y=world.player.y+rrange(-160,160); const step=this.widthLen/this.segments; let x=world.player.x - this.widthLen/2;
+        for(let i=0;i<this.segments;i++){ const nx=x+step; const ny=y+rrange(-24,24);
+          spawnBolt({ x0:x,y0:y,x1:nx,y1:ny,width:3.0,core:true,damage:this.damage*world.player.dmgMult,shake:6 }); x=nx;
+        }
+      } }),
+    IonStorm: () => ({ type:'active', icon:'🧪', name:'Ion Storm', desc:'Bolts rain for 3s in a wide area.', level:1, cooldown:7.0, timer:0, duration:3.0, rate:12, damage:12, radius:360,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        const cx=world.player.x, cy=world.player.y, end=world.time+this.duration;
+        const loop=()=>{ if(world.time>end) return; for(let i=0;i<this.rate;i++){ const sx=cx+rrange(-this.radius,this.radius); const ey=cy+rrange(-this.radius*0.7,this.radius*0.7); SFX.strike();
+          spawnBolt({ x0:sx,y0:-320,x1:sx,y1:ey,width:3.0,core:true,damage:this.damage*world.player.dmgMult,shake:8 });
+        } const id=setTimeout(loop, 240); pendingTimers.push(id); }; loop();
+      } }),
+    LightningDrill: () => ({ type:'active', icon:'🌀', name:'Lightning Drill', desc:'Piercing bolt that lingers forward.', level:1, cooldown:5.0, timer:0, damage:14, range:640, ticks:6,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const a=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); SFX.chain();
+        for(let i=0;i<this.ticks;i++){
+          const id=setTimeout(()=>{
+            const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+            spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.2,core:true,damage:this.damage*world.player.dmgMult,shake:6 });
+          }, i*90); pendingTimers.push(id);
+        }
+      } }),
+    Thunderfall: () => ({ type:'active', icon:'💧', name:'Thunderfall', desc:'Cluster of vertical strikes in a tight area.', level:1, cooldown:5.6, timer:0, count:14, damage:13,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const cx=world.input.tx, cy=world.input.ty; this.timer=this.cooldown*world.player.cdMult;
+        for(let i=0;i<this.count;i++){
+          const id=setTimeout(()=>{ const sx=cx+rrange(-90,90), ey=cy+rrange(-90,90); SFX.strike(); spawnBolt({ x0:sx,y0:-320,x1:sx,y1:ey,width:3.0,core:true,damage:this.damage*world.player.dmgMult,shake:7 }); }, i*50); pendingTimers.push(id);
+        }
+      } }),
+    PlasmaOrbiters: () => ({ type:'active', icon:'🧿', name:'Plasma Orbiters', desc:'Orbs orbit you, zapping nearby enemies.', level:1, cooldown:7.2, timer:0, count:4, orbLife:7.5, orbRange:220, orbArcDmg:9,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        for(let i=0;i<this.count;i++){ SFX.orb(); spawnBallLightning(world.player.x,world.player.y,this.orbLife,this.orbRange,this.orbArcDmg*world.player.dmgMult); }
+      } }),
+    ElectroNet: () => ({ type:'active', icon:'🕸️', name:'Electro Net', desc:'Throws a net that traps & damages.', level:1, cooldown:6.8, timer:0, size:260, duration:3.6, damage:8,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.burst();
+        const cx=world.input.tx, cy=world.input.ty, half=this.size/2, end=world.time+this.duration;
+        const loop=()=>{ if(world.time>end) return;
+          spawnBolt({ x0:cx-half,y0:cy-half,x1:cx+half,y1:cy+half,width:2.4,core:false,damage:this.damage*world.player.dmgMult,shake:2 });
+          spawnBolt({ x0:cx+half,y0:cy-half,x1:cx-half,y1:cy+half,width:2.4,core:false,damage:this.damage*world.player.dmgMult,shake:2 });
+          const id=setTimeout(loop, 220); pendingTimers.push(id);
+        }; loop();
+      } }),
+    ChargedDash: () => ({ type:'active', icon:'🏃', name:'Charged Dash', desc:'Dash leaving a persistent electrified trail.', level:1, cooldown:4.6, timer:0, distance:280, trail:12, damage:11,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        const a=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); const dx=Math.cos(a)*this.distance, dy=Math.sin(a)*this.distance; SFX.chain();
+        for(let i=0;i<this.trail;i++){ const t=i/this.trail; const px=world.player.x+dx*t, py=world.player.y+dy*t; const e=nearestEnemy(px,py,220);
+          if(e) spawnBolt({ x0:px,y0:py,x1:e.x,y1:e.y,width:2.6,core:true,damage:this.damage*world.player.dmgMult,shake:4 });
+        }
+        world.player.x=Math.max(world.player.r,Math.min(W-world.player.r,world.player.x+dx));
+        world.player.y=Math.max(world.player.r,Math.min(H-world.player.r,world.player.y+dy));
+        addShake(8);
+      } }),
+    StormVortex: () => ({ type:'active', icon:'🌀', name:'Storm Vortex', desc:'Swirling tornado that pulls enemies.', level:1, cooldown:7.6, timer:0, duration:3.2, range:240, tick:0.25, damage:7,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.burst();
+        const end=world.time+this.duration;
+        const loop=()=>{ if(world.time>end) return;
+          const list=enemiesInRadius(world.player.x,world.player.y,this.range,14);
+          list.forEach(e=>{ const dx=e.x-world.player.x, dy=e.y-world.player.y; const d=Math.hypot(dx,dy)||1; e.x -= (dx/d)*40*dt; e.y -= (dy/d)*40*dt;
+            spawnBolt({ x0:world.player.x,y0:world.player.y,x1:e.x,y1:e.y,width:2.4,core:false,damage:this.damage*world.player.dmgMult,shake:3 });
+          });
+          const id=setTimeout(loop, this.tick*1000); pendingTimers.push(id);
+        }; loop();
+      } }),
+    JudgmentChain: () => ({ type:'active', icon:'⛓️', name:'Judgment Chain', desc:'Chains until no targets remain.', level:1, cooldown:7.2, timer:0, damage:13, range:360,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const start=nearestEnemy(world.player.x,world.player.y,this.range); if(!start) return; this.timer=this.cooldown*world.player.cdMult; SFX.chain();
+        const visited=new Set(); let from={x:world.player.x,y:world.player.y}; let current=start;
+        while(current && !visited.has(current)){
+          visited.add(current);
+          spawnBolt({ x0:from.x,y0:from.y,x1:current.x,y1:current.y,width:3.0,core:true,damage:this.damage*world.player.dmgMult,shake:7 });
+          from=current; current=nearestEnemy(from.x,from.y,this.range,(e)=>!visited.has(e));
+        }
+      } }),
+    OverloadBeam: () => ({ type:'active', icon:'📡', name:'Overload Beam', desc:'Continuous beam that ramps up.', level:1, cooldown:6.6, timer:0, ticks:10, damage:9, range:600,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const a=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); SFX.chain();
+        for(let i=0;i<this.ticks;i++){ const id=setTimeout(()=>{ const power=1 + i*0.12; const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.0*power,core:true,damage:(this.damage*power)*world.player.dmgMult,shake:6 });
+        }, i*90); pendingTimers.push(id); }
+      } }),
+
+    // Even more actives
+    LightningWhip: () => ({ type:'active', icon:'🪄', name:'Lightning Whip', desc:'Sweeping melee arc.', level:1, cooldown:3.6, timer:0, damage:18, range:180, sweeps:3,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const base=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); SFX.zap();
+        for(let i=0;i<this.sweeps;i++){ const a=base + (i-(this.sweeps-1)/2)*0.45; const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.0,core:true,damage:this.damage*world.player.dmgMult,shake:5 });
+        }
+      } }),
+    StormHalo: () => ({ type:'active', icon:'🛞', name:'Storm Halo', desc:'Rotating ring of bolts.', level:1, cooldown:6.0, timer:0, rays:16, range:220,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const base=rrange(0,Math.PI*2); SFX.burst();
+        for(let i=0;i<this.rays;i++){ const a=base + i*(Math.PI*2/this.rays); const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:2.8,core:true,damage:10*world.player.dmgMult,shake:4 });
+        }
+      } }),
+    ThunderMines: () => ({ type:'active', icon:'💣', name:'Thunder Mines', desc:'Deploy mines that explode into bolts.', level:1, cooldown:6.4, timer:0, count:4, life:8, dmg:18,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; for(let i=0;i<this.count;i++){ const ang=rrange(0,Math.PI*2), rad=rrange(60,200); const mx=world.player.x+Math.cos(ang)*rad, my=world.player.y+Math.sin(ang)*rad; world.particles.push({isMine:true,x:mx,y:my,life:this.life,t:0,cd:0,range:120,dmg:this.dmg*world.player.dmgMult}); } SFX.zap(); } }),
+    PlasmaBeam: () => ({ type:'active', icon:'🔦', name:'Plasma Beam', desc:'Continuous piercing beam.', level:1, cooldown:6.0, timer:0, ticks:12, damage:10, range:640,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const a=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); SFX.chain();
+        for(let i=0;i<this.ticks;i++){ const id=setTimeout(()=>{ const px=world.player.x+Math.cos(a)*this.range; const py=world.player.y+Math.sin(a)*this.range;
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:3.2,core:true,damage:this.damage*world.player.dmgMult,shake:6 });
+        }, i*80); pendingTimers.push(id); }
+      } }),
+    TempestRain: () => ({ type:'active', icon:'🌧️', name:'Tempest Rain', desc:'Dozens of small bolts raining down.', level:1, cooldown:6.8, timer:0, count:24, damage:8, radius:380,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const cx=world.player.x, cy=world.player.y; this.timer=this.cooldown*world.player.cdMult;
+        for(let i=0;i<this.count;i++){ const id=setTimeout(()=>{ const sx=cx+rrange(-this.radius,this.radius), ey=cy+rrange(-this.radius*0.7,this.radius*0.7); SFX.strike();
+          spawnBolt({ x0:sx,y0:-320,x1:sx,y1:ey,width:2.6,core:true,damage:this.damage*world.player.dmgMult,shake:6 });
+        }, i*40); pendingTimers.push(id); }
+      } }),
+    MagnetStorm: () => ({ type:'active', icon:'🧲', name:'Magnet Storm', desc:'Pulls enemies into a storm core.', level:1, cooldown:7.2, timer:0, duration:3.2, range:260, tick:0.25, damage:8,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; SFX.burst();
+        const end=world.time+this.duration;
+        const loop=()=>{ if(world.time>end) return;
+          const list=enemiesInRadius(world.player.x,world.player.y,this.range,16);
+          list.forEach(e=>{ const dx=e.x-world.player.x, dy=e.y-world.player.y; const d=Math.hypot(dx,dy)||1; e.x -= (dx/d)*50*dt; e.y -= (dy/d)*50*dt;
+            spawnBolt({ x0:e.x,y0:e.y,x1:world.player.x,y1:world.player.y,width:2.6,core:false,damage:this.damage*world.player.dmgMult,shake:4 });
+          });
+          const id=setTimeout(loop, this.tick*1000); pendingTimers.push(id);
+        }; loop();
+      } }),
+    OverdriveSurge: () => ({ type:'active', icon:'🚀', name:'Overdrive Surge', desc:'Rapid-fire mini-bolts for 2s.', level:1, cooldown:7.0, timer:0, duration:2.0, rate:14, damage:7,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult;
+        const end=world.time+this.duration;
+        const loop=()=>{ if(world.time>end) return; const a=rrange(0,Math.PI*2); const px=world.player.x+Math.cos(a)*rrange(140,260); const py=world.player.y+Math.sin(a)*rrange(140,260); SFX.zap();
+          spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:2.2,core:true,damage:this.damage*world.player.dmgMult,shake:3 });
+          const id=setTimeout(loop, 1000/this.rate); pendingTimers.push(id);
+        }; loop();
+      } }),
+    Heavenfall: () => ({ type:'active', icon:'🗲', name:'Heavenfall', desc:'Giant bolt obliterates target area.', level:1, cooldown:9.0, timer:0, damage:90,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; const x=world.input.tx; const y=world.input.ty; this.timer=this.cooldown*world.player.cdMult; SFX.strike();
+        spawnBolt({ x0:x,y0:-360,x1:x,y1:y,width:8.0,core:true,damage:this.damage*world.player.dmgMult,shake:22 });
+      } }),
+
+    // Passives
+    Overcharge: () => ({ type:'passive', icon:'🔋', name:'Overcharge', desc:'+15% damage, -10% cooldown', level:1, apply(){ world.player.dmgMult*=1.15; world.player.cdMult*=0.90; } }),
+    ConductiveAura: () => ({ type:'passive', icon:'🧲', name:'Conductive Aura', desc:'Enemies near you are slowed.', level:1, apply(){ world.auraSlow=0.85; } }),
+    IonizedAir: () => ({ type:'passive', icon:'💨', name:'Ionized Air', desc:'+25% lightning range', level:1, apply(){ scaleAllSkills('range',1.25); } }),
+    StormEfficiency: () => ({ type:'passive', icon:'🧮', name:'Storm Efficiency', desc:'-20% cooldowns, -10% damage', level:1, apply(){ world.player.cdMult*=0.80; world.player.dmgMult*=0.90; } }),
+    DivineConduit: () => ({ type:'passive', icon:'🔱', name:'Divine Conduit', desc:'Every 10 kills: next cast free & instant', level:1, apply(){ world.conduitKills=0; } }),
+    JudicatorsWrath: () => ({ type:'passive', icon:'⚖️', name:"Judicator's Wrath", desc:'+25% Lightning Judgment dmg & radius', level:1, apply(){ const lj=world.skills.LightningJudgment; if(lj){ lj.damage*=1.25; lj.radius=(lj.radius||140)*1.25; } } }),
+    Overcast: () => ({ type:'passive', icon:'🌥️', name:'Overcast', desc:'15% chance to double-cast', level:1, apply(){ world.doubleCastChance = 0.15; } }),
+    StormcallersGift: () => ({ type:'passive', icon:'🎁', name:"Stormcaller's Gift", desc:'On level-up, heal 10% HP', level:1, apply(){ world.onLevelHeal = 0.10; } }),
+  };
+
+  // add more skills dynamically (keeps the main object concise)
+  const extraSkills = {
+    VoltSentry: () => ({ type:'active', icon:'🛡️', name:'Volt Sentry', desc:'Deploys a static sentinel that zaps nearby foes occasionally.', level:1, cooldown:6.0, timer:0, life:12, range:180, damage:10,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const ang=rrange(0,Math.PI*2); const sx=world.player.x+Math.cos(ang)*60, sy=world.player.y+Math.sin(ang)*60; world.particles.push({isField:true,x:sx,y:sy,life:this.life,t:0,cd:0,range:this.range,damage:this.damage}); SFX.zap(); } }),
+    ChainStorm: () => ({ type:'active', icon:'⚡', name:'Chain Storm', desc:'Rapid short chains that jump between multiple targets.', level:1, cooldown:4.5, timer:0, jumps:8, damage:9, range:280,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; let start=nearestEnemy(world.player.x,world.player.y,this.range); if(!start) return; SFX.chain(); let from={x:world.player.x,y:world.player.y}, cur=start, visited=new Set([start]); for(let i=0;i<this.jumps && cur;i++){ spawnBolt({ x0:from.x,y0:from.y,x1:cur.x,y1:cur.y,width:2.6,core:true,damage:this.damage*world.player.dmgMult,shake:4 }); from=cur; cur=nearestEnemy(from.x,from.y,this.range,(e)=>!visited.has(e)); if(cur) visited.add(cur); } } }),
+    NimbusLeap: () => ({ type:'active', icon:'☁️', name:'Nimbus Leap', desc:'Leap forward and release a ring of bolts on landing.', level:1, cooldown:5.5, timer:0, distance:180, rays:12, damage:13,
+      cast(dt){ this.timer-=dt; if(this.timer>0) return; this.timer=this.cooldown*world.player.cdMult; const a=Math.atan2(world.input.ty-world.player.y,world.input.tx-world.player.x); world.player.x += Math.cos(a)*this.distance; world.player.y += Math.sin(a)*this.distance; SFX.burst(); for(let i=0;i<this.rays;i++){ const ang=i*(Math.PI*2/this.rays); const px=world.player.x+Math.cos(ang)*220, py=world.player.y+Math.sin(ang)*220; spawnBolt({ x0:world.player.x,y0:world.player.y,x1:px,y1:py,width:2.6,core:true,damage:this.damage*world.player.dmgMult,shake:5 }); } } })
+  };
+  Object.assign(SkillDefs, extraSkills);
+
+  // Level-up UI (4 choices) with occasional artifact choice
+  function applyGlobalSkillMods(inst){
+    if(!inst) return;
+    if(typeof inst.cooldown === 'number') inst.cooldown *= 2;
+    for(const k in inst){
+      if(typeof inst[k] === 'number' && /damage|dmg|arcDmg|orbArcDmg/i.test(k)) inst[k] *= 50;
+    }
+  }
+  function makeSkill(key){
+    const inst = SkillDefs[key]();
+    applyGlobalSkillMods(inst);
+    return inst;
+  }
+  function buildChoices(){
+    const choices=[];
+    const offerArtifact = (world.level % 5 === 0) || (world.boss && rand()<0.6);
+    const unlearned=Object.keys(SkillDefs).filter(k=>!world.learned.has(k));
+    const wantSkills=Math.min(offerArtifact?2:3, unlearned.length); // if artifact offered, reduce skill count by 1
+
+    for(let i=0;i<wantSkills;i++){
+      const idx=(rand()*unlearned.length)|0; const key=unlearned.splice(idx,1)[0]; const inst=makeSkill(key);
+      choices.push({ kind:'skill', key, inst, title:inst.name, desc:inst.desc, badge:inst.type==='active'?'Active':'Passive', icon:inst.icon||'⚡',
+        stats:inst.cooldown!=null?['CD '+inst.cooldown.toFixed(2)+'s']:['Passive'],
+        onPick:()=>{ world.skills[key]=inst; world.learned.add(key); if(inst.apply) inst.apply(); queueSave(); } });
+    }
+
+    if(offerArtifact){
+      const artKeys = Object.keys(ArtifactDefs).filter(k=>!world.artifacts.has(k));
+      if(artKeys.length){
+        const idx=(rand()*artKeys.length)|0; const k=artKeys[idx]; const a=ArtifactDefs[k];
+        choices.push({ kind:'artifact', title:a.name, desc:a.desc, badge:'Artifact', icon:a.icon,
+          stats:['Always-on effect'],
+          onPick:()=>{ world.artifacts.add(k); a.apply(); queueSave(); } });
+      }
+    }
+
+    const usedUp=new Set();
+    while(choices.length < 4){
+      const up=UpgradeDefs[(rand()*UpgradeDefs.length)|0]; if(usedUp.has(up.id)) continue; usedUp.add(up.id);
+      choices.push({ kind:'upgrade', title:up.id, desc:up.text, badge:'Upgrade', icon:'⬆️', stats:[up.stats], onPick:()=>{ up.apply(); queueSave(); } });
+    }
+    return choices;
+  }
+
+  function renderChoices(choices){
+    luGrid.innerHTML=''; luLevel.textContent=`Lv ${world.level}`; luRLeft.textContent=world.rerolls|0;
+    choices.forEach(c=>{
+      const card=document.createElement('div'); card.className='luCard';
+      const icon=document.createElement('div'); icon.className='luIcon'; icon.textContent=c.icon||'⚡';
+      const body=document.createElement('div'); body.className='luBody';
+      const name=document.createElement('div'); name.className='luName'; name.innerHTML=`${c.title} <span class="luBadge">${c.badge}</span>`;
+      const desc=document.createElement('div'); desc.className='luDesc'; desc.textContent=c.desc;
+      const stats=document.createElement('div'); stats.className='luStats'; stats.textContent=(c.stats||[]).join(' • ');
+      body.appendChild(name); body.appendChild(desc); body.appendChild(stats); card.appendChild(icon); card.appendChild(body);
+      card.onclick=()=>{ c.onPick(); closeLevelUp(); };
+      luGrid.appendChild(card);
+    });
+  }
+
+  // show next queued level-up (if any)
+  function showNextLevelUp(){
+    if(world.levelUpQueue.length === 0) return;
+    world.paused = true;
+    world.pendingChoices = world.levelUpQueue.shift();
+    renderChoices(world.pendingChoices);
+    uiLevelUp.style.display = 'flex';
+  }
+
+  function openLevelUp(){ if(world.paused) return; world.paused=true; world.pendingChoices=buildChoices(); renderChoices(world.pendingChoices); uiLevelUp.style.display='flex'; }
+  function rerollChoices(){ if(world.rerolls<=0) return; world.rerolls--; 
+    // reroll only the current active choices (replace with newly built choices)
+    const newChoices = buildChoices();
+    world.pendingChoices = newChoices;
+    renderChoices(world.pendingChoices);
+    queueSave();
+  }
+  function closeLevelUp(){
+    uiLevelUp.style.display='none';
+    // if there are queued level-ups, show the next one; otherwise unpause
+    if(world.levelUpQueue.length > 0){
+      // small timeout so UI close feels smooth before next opens
+      setTimeout(()=> showNextLevelUp(), 140);
+    } else {
+      world.paused=false;
+    }
+  }
+
+  btnReroll.addEventListener('click', rerollChoices);
+  btnCloseLU.addEventListener('click', closeLevelUp);
+
+  // Spawning enemies
+  function spawnEnemy(){
+    if(world.boss) return;
+    const edge=choice(['top','bottom','left','right']); let x,y;
+    if(edge==='top'){ x=rrange(0,W); y=-20; } else if(edge==='bottom'){ x=rrange(0,W); y=H+20; } else if(edge==='left'){ x=-20; y=rrange(0,H); } else { x=W+20; y=rrange(0,H); }
+    const e={ x,y,r:12,hp:40+world.time*2.0, speed:(40+Math.min(80,world.time*0.6))*world.enemySpeedBoost, dead:false };
+    world.enemies.push(e);
+  }
+
+  // Movement
+  function updatePlayer(dt){ const p=world.player; const dx=world.input.tx-p.x, dy=world.input.ty-p.y; const d=Math.hypot(dx,dy); if(d>2){ const sp=p.speed; p.x+=(dx/d)*sp*dt; p.y+=(dy/d)*sp*dt; } p.x=Math.max(p.r,Math.min(W-p.r,p.x)); p.y=Math.max(p.r,Math.min(H-p.r,p.y)); }
+  function updateEnemies(dt){ const p=world.player; const slow=world.auraSlow||1.0; for(const e of world.enemies){ if(e.dead) continue; const dx=p.x-e.x, dy=p.y-e.y; const d=Math.hypot(dx,dy)||1; const sMul=(d<180)?slow:1.0; e.x+=(dx/d)*e.speed*sMul*dt; e.y+=(dy/d)*e.speed*sMul*dt; if(Math.hypot(e.x-p.x,e.y-p.y)<e.r+p.r){ const nx=(p.x-e.x)/d, ny=(p.y-e.y)/d; e.x-=nx*12; e.y-=ny*12; world.camShake=Math.min(world.camShake+2,10); } } world.enemies=world.enemies.filter(e=>!e.dead && e.x>-80 && e.x<W+80 && e.y>-80 && e.y<H+80); }
+
+  function updateBolts(dt){ for(const b of world.bolts) b.age+=dt*1000; world.bolts=world.bolts.filter(b=>b.age<b.ttl); }
+
+  function updateParticles(dt){
+    const out=[];
+    for(const prt of world.particles){
+      // explosion updates
+      if(prt.isExplosion){
+        prt.t += dt; const p = prt;
+        const pct = p.t / p.life;
+        p.radius = p.radius + (p.maxR - p.radius) * Math.min(1, pct*2);
+        // advance shards (they fade out)
+        for(const sh of p.shards){ sh.len *= (1 + dt*0.6); sh.vx *= 0.98; sh.vy *= 0.98; sh.alpha = Math.max(0, 1 - pct*1.6); }
+        if(p.t < p.life) out.push(p);
+        continue;
+      }
+      if(prt.isOrb){ const o=prt.orb; o.t+=dt; if(o.t>=o.life) continue; o.x+=o.vx*dt; o.y+=o.vy*dt; o.vx*=0.995; o.vy*=0.995; o.cd-=dt; if(o.cd<=0){ o.cd=0.35; const e = world.compassFarthest ? farthestEnemy(o.x,o.y,o.range) : nearestEnemy(o.x,o.y,o.range); if(e){ SFX.zap(); spawnBolt({ x0:o.x,y0:o.y,x1:e.x,y1:e.y,width:2.4,core:true,damage:o.arcDmg,shake:3 }); } } out.push(prt); continue; }
+      if(prt.isPreJudgment){ prt.t+=dt; if(prt.t<prt.life){ out.push(prt); } continue; }
+      if(prt.isShard){ prt.t+=dt; if(prt.t>=prt.life) continue; prt.x+=prt.vx*dt; prt.y+=prt.vy*dt; prt.cd-=dt; if(prt.cd<=0){ prt.cd=0.12; const e=nearestEnemy(prt.x,prt.y,prt.arcRange); if(e){ SFX.zap(); spawnBolt({ x0:prt.x,y0:prt.y,x1:e.x,y1:e.y,width:2.2,core:true,damage:prt.arcDmg,shake:3 }); } } out.push(prt); continue; }
+      if(prt.isMine){ prt.t+=dt; if(prt.t>=prt.life) continue; prt.cd-=dt; if(prt.cd<=0){ const e=nearestEnemy(prt.x,prt.y,prt.range); if(e){ prt.cd=0.35; SFX.zap(); spawnBolt({ x0:prt.x,y0:prt.y,x1:e.x,y1:e.y,width:2.8,core:true,damage:prt.dmg,shake:4 }); } else prt.cd=0.12; } out.push(prt); continue; }
+      if(prt.isField){ prt.t+=dt; if(prt.t>=prt.life) continue; prt.cd-=dt; if(prt.cd<=0){ prt.cd=0.5; const list=enemiesInRadius(prt.x,prt.y,prt.range,12); list.forEach(e=>{ SFX.zap(); spawnBolt({ x0:prt.x,y0:prt.y,x1:e.x,y1:e.y,width:2.6,core:true,damage:prt.damage*world.player.dmgMult,shake:3 }); e.slowUntil=world.time+0.8; }); } out.push(prt); continue; }
+      prt.t+=dt; if(prt.t<prt.life){ prt.vy+=380*dt*0.4; prt.x+=prt.vx*dt; prt.y+=prt.vy*dt; out.push(prt); }
+    }
+    world.particles=out;
+
+    // Update damage indicators
+    const dOut=[];
+    for(const di of world.damageIndicators){ di.t += dt; di.y += di.vY * dt; di.vY += 24 * dt; if(di.t < di.life) dOut.push(di); }
+    world.damageIndicators = dOut;
+
+    // exp orbs
+    const eout=[];
+    for(const o of world.expOrbs){
+      o.t+=dt; const p=world.player; const dx=p.x-o.x, dy=p.y-o.y; const d=Math.hypot(dx,dy)||1;
+      const pull=d<140?280:80; o.vx=(o.vx||0)+dx/d*pull*dt; o.vy=(o.vy||0)+dy/d*pull*dt;
+      o.vx*=0.9; o.vy*=0.9; o.x+=o.vx*dt; o.y+=o.vy*dt;
+      if(d<p.r+10){ gainExp(1.5); continue; }
+      eout.push(o);
+    }
+    world.expOrbs=eout;
+  }
+
+  function updateSkills(dt){
+    const conduitReady = (world.conduitKills>=10);
+    for(const k in world.skills){
+      const s=world.skills[k];
+      if(s.cooldown!=null){
+        if(conduitReady){ s.timer=0; }
+        s.cast(dt);
+        if(world.doubleCastChance && Math.random() < world.doubleCastChance){
+          s.timer = 0; s.cast(dt);
+        }
+      }
+    }
+    if(conduitReady){ world.conduitKills=0; tip('Divine Conduit: free cast!'); }
+  }
+
+  // Boss system
+  function spawnBoss(){
+    const hpMax=Math.floor(1200+world.time*50);
+    const edge=choice(['top','bottom','left','right']); let x,y;
+    if(edge==='top'){ x=rrange(60,W-60); y=-80; } else if(edge==='bottom'){ x=rrange(60,W-60); y=H+80; } else if(edge==='left'){ x=-80; y=rrange(60,H-60); } else { x=W+80; y=rrange(60,H-60); }
+    world.boss={ name:'Storm Colossus', x,y, r:60, hp:hpMax, hpMax, speed:60, slamCd:1.5, sweepCd:3.8, tSlam:0, tSweep:0 };
+    bossBar.style.display='block'; bossLabel.textContent=world.boss.name; tip('Boss has appeared!');
+  }
+  function updateBoss(dt){
+    const b=world.boss; if(!b) return;
+    const dx=world.player.x-b.x, dy=world.player.y-b.y; const d=Math.hypot(dx,dy)||1;
+    b.x+=(dx/d)*b.speed*dt; b.y+=(dy/d)*b.speed*dt;
+    b.tSlam-=dt; b.tSweep-=dt;
+
+    if(b.tSlam<=0){
+      b.tSlam=b.slamCd;
+      const strikes=5;
+      for(let i=0;i<strikes;i++){
+        const id=setTimeout(()=>{ const sx=world.player.x+rrange(-160,160); const ty=world.player.y+rrange(-40,40); SFX.strike();
+          spawnBolt({ x0:sx,y0:-340,x1:sx,y1:ty,width:3.8,core:true,damage:12,shake:12 });
+        }, i*80); pendingTimers.push(id);
+      }
+    }
+    if(b.tSweep<=0){
+      b.tSweep=b.sweepCd; SFX.burst();
+      const base=Math.atan2(world.player.y-b.y,world.player.x-b.x); const rays=16, range=460;
+      for(let i=0;i<rays;i++){
+        const a=base + (i-(rays-1)/2)*(Math.PI*0.8/(rays-1));
+        const px=b.x+Math.cos(a)*range; const py=b.y+Math.sin(a)*range;
+        spawnBolt({ x0:b.x,y0:b.y,x1:px,y1:py,width:3.2,core:true,damage:12,shake:8 });
+      }
+    }
+    let dmgTaken=0; for(const bolt of world.bolts){ for(const s of bolt.lines){ if(lineCircleHit(s.x0,s.y0,s.x1,s.y1,b.x,b.y,b.r+6)){ dmgTaken += 0.8; } } }
+    if(dmgTaken>0){ b.hp-=dmgTaken; if(b.hp<=0){ SFX.thump(); addShake(18); spawnSparks(b.x,b.y,28,1.8); for(let i=0;i<30;i++) world.expOrbs.push({ x:b.x+rrange(-30,30), y:b.y+rrange(-30,30), vx:rrange(-40,40), vy:rrange(-40,40), t:0 }); world.boss=null; bossBar.style.display='none'; world.nextBossAt=Math.floor(world.time+120); tip('Boss defeated!'); } }
+    bossFill.style.width=Math.max(0,Math.min(1,b.hp/b.hpMax))*100+'%';
+    bossLabel.textContent=`${b.name} — ${Math.ceil(b.hp)}/${b.hpMax}`;
+  }
+
+  function spawnEnemyScheduler(){ if(!world.boss){ if((world.time*1000|0)%600===0) spawnEnemy(); if(rand()<Math.min(0.02+world.time*0.0004,0.06)) spawnEnemy(); } }
+
+  // Render — white core, cyan halo, overburn flashes; stylized zig‑zag + micro-noise
+  function render(){
+    // camera shake removed
+    ctx.save();
+    const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b0f14'); g.addColorStop(1,'#0a0d12'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    // Orbs glow
+    for(const prt of world.particles){ if(prt.isOrb){ const o=prt.orb; ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(120,170,255,0.06)'; ctx.beginPath(); ctx.arc(o.x,o.y,24,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(160,210,255,0.12)'; ctx.beginPath(); ctx.arc(o.x,o.y,12,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over'; } }
+
+    // Enemies
+    for(const e of world.enemies){ if(e.dead) continue; ctx.fillStyle='#1e2835'; ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(120,180,255,0.2)'; ctx.lineWidth=1; ctx.stroke(); }
+
+    // Boss
+    if(world.boss){ const b=world.boss; ctx.fillStyle='#3a1b24'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r+6,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#ff6b7d'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(255,120,140,0.5)'; ctx.lineWidth=2; ctx.stroke(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(255,120,140,0.12)'; ctx.beginPath(); ctx.arc(b.x,b.y,b.r+28,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over'; }
+
+    // Player
+    const p=world.player; ctx.fillStyle='#152030'; ctx.beginPath(); ctx.arc(p.x,p.y,p.r+2,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#9fc4ff'; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='lighter'; ctx.fillStyle='rgba(150,200,255,0.12)'; ctx.beginPath(); ctx.arc(p.x,p.y,p.r+20,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over';
+
+    // Bolts
+    for(const b of world.bolts){
+      const life=b.age/b.ttl; const alpha=(1-life);
+      const noise = LightningFX.microNoise;
+
+      // Outer halo
+      ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='butt'; ctx.lineJoin='miter';
+      ctx.strokeStyle=`rgba(90,200,240,${0.20 * alpha * b.glow * LightningFX.glowHaloMul})`;
+      ctx.lineWidth=Math.max(1,b.width*3.6*(1 - life*0.65));
+      ctx.beginPath(); for(const s of b.lines){ ctx.moveTo(s.x0 + (Math.random()-0.5)*noise, s.y0 + (Math.random()-0.5)*noise); ctx.lineTo(s.x1 + (Math.random()-0.5)*noise, s.y1 + (Math.random()-0.5)*noise); } ctx.stroke();
+
+      // Inner halo
+      ctx.strokeStyle=`rgba(140,230,255,${0.30 * alpha * b.glow * LightningFX.glowCoreMul})`;
+      ctx.lineWidth=Math.max(1,b.width*2.2*(1 - life*0.35));
+      ctx.beginPath(); for(const s of b.lines){ ctx.moveTo(s.x0 + (Math.random()-0.5)*noise, s.y0 + (Math.random()-0.5)*noise); ctx.lineTo(s.x1 + (Math.random()-0.5)*noise, s.y1 + (Math.random()-0.5)*noise); } ctx.stroke();
+      ctx.restore();
+
+      // Core (white, sharp)
+      ctx.lineCap='butt'; ctx.lineJoin='miter';
+      ctx.strokeStyle=`rgba(255,255,255,${0.95 * alpha * LightningFX.glowCoreMul})`;
+      ctx.lineWidth=Math.max(1,b.width*1.0*(1 - life*0.1));
+      ctx.beginPath(); for(const s of b.lines){ ctx.moveTo(s.x0, s.y0); ctx.lineTo(s.x1, s.y1); } ctx.stroke();
+
+      // Overburn flashes
+      if(b.flashes && b.flashes.length){
+        ctx.save(); ctx.globalCompositeOperation='lighter';
+        ctx.strokeStyle=`rgba(255,255,255,${0.85 * alpha})`;
+        ctx.lineWidth=Math.max(1,b.width*LightningFX.overburnBoost*(1 - life*0.05));
+        ctx.beginPath();
+        for(const idx of b.flashes){ const s=b.lines[idx]; if(!s) continue; ctx.moveTo(s.x0, s.y0); ctx.lineTo(s.x1, s.y1); }
+        ctx.stroke(); ctx.restore();
+      }
+    }
+
+    // Pre-judgment pillar glow
+    for(const prt of world.particles){
+      if(prt.isPreJudgment){
+        const a=1-(prt.t/prt.life);
+        ctx.globalCompositeOperation='lighter';
+        const gx=ctx.createLinearGradient(prt.x, prt.y-320, prt.x, prt.y+100);
+        gx.addColorStop(0, `rgba(80,200,240,${0.08 + 0.18*(1-a)})`);
+        gx.addColorStop(1, `rgba(240,255,255,${0.12 + 0.45*(1-a)})`);
+        ctx.fillStyle=gx; ctx.beginPath(); ctx.rect(prt.x-8, prt.y-320, 16, 420); ctx.fill();
+        ctx.globalCompositeOperation='source-over';
+      }
+    }
+
+    // Particles
+    ctx.globalCompositeOperation='lighter';
+    // draw explosion shards & ring first for correct layering
+    for(const prt of world.particles){ if(!prt.isExplosion) continue;
+      const pct = Math.max(0, Math.min(1, prt.t/prt.life));
+      // expanding ring
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(180,240,255,${0.55*(1-pct)})`;
+      ctx.lineWidth = 3*(1-pct) + 1;
+      ctx.arc(prt.x, prt.y, prt.radius*(0.7 + pct*0.8), 0, Math.PI*2);
+      ctx.stroke();
+      // shards
+      ctx.strokeStyle = `rgba(255,255,255,${0.9*(1-pct)})`;
+      for(const sh of prt.shards){
+        const lx = prt.x + Math.cos(sh.ax) * 6;
+        const ly = prt.y + Math.sin(sh.ax) * 6;
+        ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(lx + Math.cos(sh.ax)*sh.len, ly + Math.sin(sh.ax)*sh.len); ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    for(const prt of world.particles){
+      if(prt.isShard){ const a=1-(prt.t/prt.life); ctx.fillStyle=`rgba(160,210,255,${0.45*a})`; ctx.beginPath(); ctx.arc(prt.x,prt.y,3.0*(0.8+0.4*a),0,Math.PI*2); ctx.fill(); }
+      if(prt.isMine){ ctx.strokeStyle='rgba(160,210,255,0.35)'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(prt.x, prt.y, 8, 0, Math.PI*2); ctx.stroke(); }
+    }
+    // Damage indicators (floating numbers)
+    ctx.globalCompositeOperation='lighter';
+    ctx.font = '600 18px "Noto Sans", system-ui, Arial';
+    ctx.textAlign = 'center';
+    for(const di of world.damageIndicators){
+      const a = 1 - (di.t / di.life);
+      ctx.fillStyle = di.color + (0.9 * a) + ')';
+      ctx.fillText(di.text, di.x, di.y);
+      ctx.strokeStyle = `rgba(0,0,0,${0.45*a})`;
+      ctx.lineWidth = 2;
+      ctx.strokeText(di.text, di.x, di.y);
+    }
+    for(const prt of world.particles){
+      if(prt.isOrb || prt.isShard || prt.isMine || prt.isPreJudgment) continue;
+      const a=1-(prt.t/prt.life);
+      ctx.fillStyle=prt.color + (0.4*a) + ')';
+      ctx.beginPath(); ctx.arc(prt.x, prt.y, prt.size*(0.8+0.4*a), 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalCompositeOperation='source-over';
+    ctx.restore();
+  }
+
+  let last=performance.now(), frames=0, fpsTimer=0;
+  let lastRenderMs = 0, lastFrameMs = 16;
+  function loop(now){
+    const rawDt=Math.max(0,(now-last)/1000); lastFrameMs = Math.max(1, now-last); last=now; const dt=Math.min(0.033,rawDt);
+    // approximate CPU/GPU: lastRenderMs (ms spent inside render) vs frame time (lastFrameMs)
+    if(!world.paused){
+      world.time+=dt; world.dt=dt;
+      if(!world.boss && world.time >= world.nextBossAt){ spawnBoss(); }
+      spawnEnemyScheduler();
+      updatePlayer(dt); updateEnemies(dt); updateSkills(dt); updateBolts(dt); updateParticles(dt); updateArtifacts(dt); updateBoss(dt);
+      chipExp.textContent=`${Math.floor(world.exp)} / ${world.expTo}`;
+      chipTime.textContent=formatTime(world.time);
+      chipLevel.textContent='Lv '+world.level;
+    }
+    frames++; fpsTimer+=dt; if(fpsTimer>=0.5){ fpsEl.textContent='FPS '+Math.round(frames/fpsTimer); frames=0; fpsTimer=0; }
+    // call render and measure its duration to approximate load
+    const rStart = performance.now();
+    render();
+    lastRenderMs = performance.now() - rStart;
+    // approximate CPU% = renderTime / frameTime; GPU% estimate is same heuristic (no direct access)
+    const cpuPct = Math.min(999, Math.round((lastRenderMs / Math.max(1, lastFrameMs)) * 100));
+    const gpuPct = Math.min(999, Math.round((lastRenderMs / Math.max(1, lastFrameMs)) * 100 * 0.9));
+    chipCPU.textContent = `CPU ${cpuPct}%`;
+    chipGPU.textContent = `GPU ${gpuPct}%`;
+    chipPause.textContent = world.paused ? '▶️ Resume' : '⏯ Pause';
+    requestAnimationFrame(loop);
+  }
+  function formatTime(t){ const m=Math.floor(t/60); const s=Math.floor(t%60); return (m<10?'0':'')+m+':'+(s<10?'0':'')+s; }
+
+  // Init — triple cooldown for starter skills
+  function initNewGame(){
+    world.player.x=W*0.5; world.player.y=H*0.5; world.input.tx=world.player.x; world.input.ty=world.player.y;
+    const a=makeSkill('ArcBeam'); a.cooldown *= 3.0; world.skills.ArcBeam=a; world.learned.add('ArcBeam');
+    const s=makeSkill('StormField'); s.cooldown *= 3.0; world.skills.StormField=s; world.learned.add('StormField');
+  }
+
+  // Save/Load
+  function serializeSkills(){ const out=[]; for(const k of world.learned){ const s=world.skills[k]; out.push({ key:k, data: cleanSkill(s) }); } return out; }
+  function cleanSkill(s){ const o={}; for(const k in s){ const v=s[k]; if(typeof v==='number' || typeof v==='string' || typeof v==='boolean' || v==null) o[k]=v; } return o; }
+  function saveGame(){ const payload={ v:SAVE_VERSION, time:world.time, level:world.level, exp:world.exp, expTo:world.expTo, player:{x:world.player.x,y:world.player.y,dmgMult:world.player.dmgMult,cdMult:world.player.cdMult,hp:world.player.hp,hpMax:world.player.hpMax}, learned:Array.from(world.learned), skills:serializeSkills(), fx:{...LightningFX}, rerolls:world.rerolls, audio: chipAudio.textContent.includes('🔊')?1:0, boss: world.boss ? { name:world.boss.name, x:world.boss.x, y:world.boss.y, hp:world.boss.hp, hpMax:world.boss.hpMax } : null, nextBossAt:world.nextBossAt, flags:{ auraSlow:world.auraSlow, doubleCastChance:world.doubleCastChance, onLevelHeal:world.onLevelHeal||0, xpBoost:world.xpBoost||1, enemySpeedBoost:world.enemySpeedBoost, compassFarthest:world.compassFarthest, echoJudgment:world.echoJudgment, coreKills:world.coreKills, overdriveNext:world.overdriveNext }, artifacts:Array.from(world.artifacts) };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload)); }
+  let saveTimer=null; function queueSave(){ if(saveTimer) return; saveTimer=setTimeout(()=>{ saveTimer=null; saveGame(); },300); }
+  function loadGame(){
+    const raw=localStorage.getItem(SAVE_KEY); if(!raw) return false;
+    try{ const data=JSON.parse(raw); if(!data || data.v!==SAVE_VERSION) return false;
+      world.time=data.time||0; world.level=data.level||1; world.exp=data.exp||0; world.expTo=data.expTo||20;
+      // fallback to 3 rerolls if missing in older saves
+      world.rerolls = (typeof data.rerolls === 'number') ? data.rerolls : 3;
+      world.player.x=(data.player&&data.player.x)||W*0.5; world.player.y=(data.player&&data.player.y)||H*0.5; world.input.tx=world.player.x; world.input.ty=world.player.y;
+      world.player.dmgMult=(data.player&&data.player.dmgMult)||1; world.player.cdMult=(data.player&&data.player.cdMult)||1.0;
+      world.player.hp=(data.player&&data.player.hp)||world.player.hpMax; world.player.hpMax=(data.player&&data.player.hpMax)||world.player.hpMax;
+      if(data.fx) Object.assign(LightningFX, data.fx);
+      world.learned=new Set(); world.skills={}; const arr=data.skills||[];
+      for(const entry of arr){
+        const k = entry.key; if(!SkillDefs[k]) continue;
+        const inst = SkillDefs[k]();
+        Object.assign(inst, entry.data||{});
+        applyGlobalSkillMods(inst);
+        world.skills[k] = inst; world.learned.add(k);
+      }
+      world.rerolls=data.rerolls||1;
+      if(data.audio) chipAudio.textContent='🔊 Sound';
+      if(data.boss){ world.boss={ name:data.boss.name||'Storm Colossus', x:data.boss.x||W*0.5, y:data.boss.y||-80, r:60, hp:data.boss.hp||1000, hpMax:data.boss.hpMax||1000, speed:60, slamCd:1.5, sweepCd:3.8, tSlam:0, tSweep:0 }; bossBar.style.display='block'; } else bossBar.style.display='none';
+      world.nextBossAt=data.nextBossAt||90;
+      if(data.flags){ world.auraSlow=data.flags.auraSlow||1.0; world.doubleCastChance=data.flags.doubleCastChance||0; world.onLevelHeal=data.flags.onLevelHeal||0; world.xpBoost=data.flags.xpBoost||1; world.enemySpeedBoost=data.flags.enemySpeedBoost||1.0; world.compassFarthest=!!data.flags.compassFarthest; world.echoJudgment=!!data.flags.echoJudgment; world.coreKills=data.flags.coreKills; world.overdriveNext=data.flags.overdriveNext; }
+      world.artifacts=new Set(data.artifacts||[]);
+      applyFXToSliders(); return true;
+    }catch(e){ console.error(e); return false; }
+  }
+
+  function applyFXToSliders(){
+    slSteps.value=LightningFX.zigSteps; valSteps.textContent=LightningFX.zigSteps|0;
+    slOffset.value=LightningFX.offsetStrength; valOffset.textContent=LightningFX.offsetStrength|0;
+    slThick.value=LightningFX.thicknessMul; valThick.textContent=LightningFX.thicknessMul.toFixed(2)+'x';
+    slGlowA.value=LightningFX.glowHaloMul; valGlowA.textContent=LightningFX.glowHaloMul.toFixed(2)+'x';
+    slGlowB.value=LightningFX.glowCoreMul; valGlowB.textContent=LightningFX.glowCoreMul.toFixed(2)+'x';
+    slSeg.value=LightningFX.segmentCap; valSeg.textContent=LightningFX.segmentCap|0;
+    slTTL.value=LightningFX.ttlMs; valTTL.textContent=(LightningFX.ttlMs|0)+'ms';
+    slShake.value=LightningFX.shakeMul; valShake.textContent=LightningFX.shakeMul.toFixed(2)+'x';
+    slNoise.value=LightningFX.microNoise; valNoise.textContent=LightningFX.microNoise.toFixed(1);
+    const ev=new Event('input'); [slSteps,slOffset,slThick,slGlowA,slGlowB,slSeg,slTTL,slShake,slNoise].forEach(sl=>sl.dispatchEvent(ev));
+  }
+
+  // Settings wiring + Reset progress
+  function bindAllSettings(){
+    function bind(sl,valEl,fmt,onChange){ function set(){ const v=parseFloat(sl.value); valEl.textContent=fmt(v); onChange(v); queueSave(); } sl.addEventListener('input', set); set(); }
+    bind(slSteps,  valSteps,  v=>v|0,              v=> LightningFX.zigSteps=v|0);
+    bind(slOffset, valOffset, v=>v|0,              v=> LightningFX.offsetStrength=v|0);
+    bind(slThick,  valThick,  v=>v.toFixed(2)+'x', v=> LightningFX.thicknessMul=v);
+    bind(slGlowA,  valGlowA,  v=>v.toFixed(2)+'x', v=> LightningFX.glowHaloMul=v);
+    bind(slGlowB,  valGlowB,  v=>v.toFixed(2)+'x', v=> LightningFX.glowCoreMul=v);
+    bind(slSeg,    valSeg,    v=>v|0,              v=> LightningFX.segmentCap=v|0);
+    bind(slTTL,    valTTL,    v=>(v|0)+'ms',       v=> LightningFX.ttlMs=v|0);
+    bind(slShake,  valShake,  v=>v.toFixed(2)+'x', v=> LightningFX.shakeMul=v);
+    bind(slNoise,  valNoise,  v=>v.toFixed(1),     v=> LightningFX.microNoise=v);
+  }
+
+  chipGear.addEventListener('click',(e)=>{ e.stopPropagation(); panel.style.display=(panel.style.display==='block'?'none':'block'); });
+  chipSave.addEventListener('click',(e)=>{ e.stopPropagation(); saveGame(); tip('Saved!'); });
+  btnSave.addEventListener('click',()=>{ saveGame(); tip('Saved!'); });
+  // Pause toggle (mobile-friendly tap)
+  chipPause.addEventListener('click', (e)=>{ e.stopPropagation(); world.paused = !world.paused; chipPause.textContent = world.paused ? '▶️ Resume' : '⏯ Pause'; tip(world.paused ? 'Game paused' : 'Resumed'); });
+  function resetProgress(){
+    // aggressively wipe all client-side game data and reset in-memory state, then reload
+    try {
+      // remove known save key and any other keys starting with our prefix
+      localStorage.removeItem(SAVE_KEY);
+      for (const k of Object.keys(localStorage)) {
+        if (k && k.startsWith('msv_')) localStorage.removeItem(k);
+      }
+      // also clear entire storage to be thorough (only when user explicitly requests reset)
+      try { localStorage.clear(); } catch(e) { /* ignore */ }
+      try { sessionStorage.clear(); } catch(e) { /* ignore */ }
+    } catch (e) {
+      console.error('Failed clearing save:', e);
+    }
+    // clear any scheduled timeouts/intervals and pending timers
+    clearPendingTimers();
+    // reset in-memory world to initial minimal state so no transient state remains
+    try {
+      world.enemies = [];
+      world.bolts = [];
+      world.particles = [];
+      world.expOrbs = [];
+      world.damageIndicators = [];
+      world.level = 1;
+      world.exp = 0;
+      world.expTo = 20;
+      world.rerolls = 3;
+      world.learned = new Set();
+      world.skills = {};
+      world.artifacts = new Set();
+      world.boss = null;
+      world.nextBossAt = 90;
+      // reset player
+      world.player.dmgMult = 1;
+      world.player.cdMult = 1.0;
+      world.player.hpMax = 100;
+      world.player.hp = 100;
+      // reset FX to defaults
+      LightningFX.zigSteps = 10; LightningFX.offsetStrength = 18; LightningFX.thicknessMul = 1.0;
+      LightningFX.glowHaloMul = 1.1; LightningFX.glowCoreMul = 1.3; LightningFX.segmentCap = 2000;
+      LightningFX.ttlMs = 120; LightningFX.shakeMul = 1.3; LightningFX.microNoise = 1.6;
+    } catch (e) {
+      console.warn('Error resetting in-memory state', e);
+    }
+    tip('All game data wiped. Reloading…');
+    // small delay to show tip then force-reload bypassing cache
+    setTimeout(()=> location.reload(true), 350);
+  }
+  btnResetSave.addEventListener('click', resetProgress);
+  chipReset.addEventListener('click',(e)=>{ e.stopPropagation(); resetProgress(); });
+  chipAdmin.addEventListener('click',(e)=>{ e.stopPropagation(); adminPanel.style.display = adminPanel.style.display === 'block' ? 'none' : 'block'; });
+  btnClose.addEventListener('click',()=> panel.style.display='none');
+  admClose.addEventListener('click',()=> adminPanel.style.display='none');
+  admGrantXP.addEventListener('click',()=>{
+    gainExp(500);
+    tip('+500 XP (admin)');
+    queueSave();
+  });
+  admSpawnBoss.addEventListener('click',()=>{ if(!world.boss) spawnBoss(); else tip('Boss already present'); });
+  admToggleDouble.addEventListener('click',()=>{ world.xpBoost = (world.xpBoost||1) >= 2 ? 1 : 2; tip('Admin: XP x'+world.xpBoost); queueSave(); });
+  admClearSave.addEventListener('click',()=>{ resetProgress(); });
+
+  // new admin handlers
+  admGiveArtifact.addEventListener('click', ()=>{
+    const keys = Object.keys(ArtifactDefs).filter(k=>!world.artifacts.has(k));
+    if(!keys.length){ tip('All artifacts already owned'); return; }
+    const k = choice(keys);
+    ArtifactDefs[k].apply();
+    world.artifacts.add(k);
+    tip('Granted artifact: '+ArtifactDefs[k].name);
+    queueSave();
+  });
+
+  admGrantSkill.addEventListener('click', ()=>{
+    const avail = Object.keys(SkillDefs).filter(k=>!world.learned.has(k));
+    if(!avail.length){ tip('All skills learned'); return; }
+    const k = choice(avail);
+    world.skills[k] = makeSkill(k);
+    world.learned.add(k);
+    tip('Granted skill: '+world.skills[k].name);
+    queueSave();
+  });
+
+  admClearTimers.addEventListener('click', ()=>{
+    clearPendingTimers();
+    world.artifactTimers.forEach(t=>t.t=0);
+    for(const k in world.skills) if(world.skills[k].timer!=null) world.skills[k].timer=0;
+    tip('Cleared timers & timeouts');
+  });
+
+  // toggle a temporary global 15x damage multiplier (stacks with other multipliers)
+  let _adminMegaDmg=false;
+  admToggleMegaDmg.addEventListener('click', ()=>{
+    _adminMegaDmg = !_adminMegaDmg;
+    if(_adminMegaDmg){ world.player.dmgMult *= 15; tip('Admin: 15x applied'); }
+    else { world.player.dmgMult = Math.max(1, world.player.dmgMult / 15); tip('Admin: 15x removed'); }
+    queueSave();
+  });
+
+  admMaxLevel.addEventListener('click', ()=>{
+    world.level = Math.max(world.level, 99);
+    world.exp = 0;
+    world.expTo = 9999;
+    tip('Level set to 99');
+    queueSave();
+  });
+
+  admSpawnHorde.addEventListener('click', ()=>{
+    for(let i=0;i<12;i++){
+      spawnEnemy();
+    }
+    tip('Horde spawned');
+  });
+
+  admClearLevelQueue.addEventListener('click', ()=>{
+    world.levelUpQueue = [];
+    world.pendingChoices = [];
+    uiLevelUp.style.display = 'none';
+    world.paused = false;
+    tip('Cleared level-up queue');
+  });
+
+  admLevelUpOnce.addEventListener('click', ()=>{
+    world.exp = world.expTo; // force level up path
+    checkLevelUps();
+    tip('Forced level up (queued)');
+    queueSave();
+  });
+
+  admRefillHP.addEventListener('click', ()=>{
+    world.player.hp = world.player.hpMax;
+    tip('HP refilled');
+  });
+
+  admToggleBossTimer.addEventListener('click', ()=>{
+    if(typeof world.nextBossAt === 'number' && world.nextBossAt > 1e8){
+      world.nextBossAt = world.time + 90;
+      tip('Boss timer restored');
+    } else {
+      world.nextBossAt = 1e12;
+      tip('Boss spawn timer disabled');
+    }
+  });
+
+  admGrantRerolls.addEventListener('click', ()=>{
+    world.rerolls = (world.rerolls||0) + 5;
+    tip('Granted 5 rerolls');
+    queueSave();
+  });
+
+  admPauseToggle.addEventListener('click', ()=>{
+    world.paused = !world.paused;
+    tip(world.paused ? 'Paused' : 'Resumed');
+  });
+
+  // Allow closing settings by clicking outside or pressing Escape
+  document.addEventListener('pointerdown', (e)=>{ if(panel.style.display==='block' && !panel.contains(e.target) && e.target !== chipGear){ panel.style.display='none'; } });
+  window.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && panel.style.display==='block'){ panel.style.display='none'; } });
+
+  let tipTimer=null;
+  function tip(text){ tipEl.textContent=text; clearTimeout(tipTimer); tipTimer=setTimeout(()=> tipEl.textContent='Drag to move. Level up to choose 1 of 4 options. Tap to enable sound. ⚙️ Settings. Bosses appear periodically.', 2200); }
+
+  function clearPendingTimers(){ while(pendingTimers.length){ clearTimeout(pendingTimers.pop()); } }
+
+  function start(){
+    resize();
+    bindAllSettings();
+    const loaded=loadGame();
+    if(!loaded){ initNewGame(); queueSave(); } else { if(world.boss) bossBar.style.display='block'; tip('Save loaded'); }
+    // After loading a save, make sure any stored XP that exceeds the threshold triggers level-ups
+    checkLevelUps();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('beforeunload', saveGame);
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ saveGame(); clearPendingTimers(); } });
+  window.addEventListener('pagehide', saveGame);
+
+  start();
+})();
+</script>
+</body>
+</html>
